@@ -1,0 +1,80 @@
+{
+  "schema": "careset-tbme2027-frozen-protocol-v1",
+  "target_venue": "IEEE Transactions on Biomedical Engineering",
+  "architecture": {
+    "d_model": 256,
+    "hidden_dim": 256,
+    "num_ssm_layers": 2,
+    "ssm_kernel_size": 3,
+    "dropout": 0.2,
+    "max_history_visits": 64,
+    "hawkes_rank": 64,
+    "hawkes_scales_days": [7.0, 30.0, 365.0],
+    "historical_diag_recurrence": true,
+    "event_modalities": ["medication", "procedure", "lab"],
+    "aux_quantile_levels": [0.15, 0.40, 0.70, 0.90],
+    "aux_quantile_monotone_ratio": 1.05,
+    "freeze_scale_anchors": true,
+    "mass_aware_pooling": true,
+    "disable_router_role_features": true,
+    "max_aux_events_per_modality": 256,
+    "static_dim": 5,
+    "router_rank": 32,
+    "modality_dropout": 0.05,
+    "residual_bound_bmax": 4.0,
+    "time_head_link": "softplus"
+  },
+  "sparse_memory_branch": {
+    "diagnosis_scales_days": [7.0, 30.0, 365.0],
+    "aux_scales": "reuses frozen modality quantile anchors a_{m,1} (15th) and a_{m,4} (90th)",
+    "classifier": "OneVsRest L2-regularized LogisticRegression",
+    "c_grid": [0.1, 1.0, 10.0],
+    "selected_c": 0.1
+  },
+  "fusion_and_calibration": {
+    "neural_weight_alpha": 0.5,
+    "sparse_weight": 0.5,
+    "temperature_scaling": "single validation-fitted scalar T_val minimizing all-cell panel BCE",
+    "causal_crosswalk_lambda_grid": [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50],
+    "causal_crosswalk_selected_lambda": 0.05,
+    "causal_crosswalk_external_pairs": 201
+  },
+  "training_and_selection": {
+    "optimizer": "AdamW",
+    "weight_decay": 0.0001,
+    "batch_size": 256,
+    "lr_grid": [0.0001, 0.0002, 0.0004],
+    "max_epochs": 50,
+    "early_stop_min_epochs": 12,
+    "early_stop_patience": 8,
+    "clip_grad_norm": 1.0,
+    "time_loss_weight": 0.1,
+    "unweighted_bce": true,
+    "num_formal_seeds": 3,
+    "cohorts": {
+      "eicu_crd": {
+        "causal_aux_boundary": "strict_before (t_e < t_T)",
+        "diagnosis_grouping": "exact_elapsed_icu_minute",
+        "hospital_epoch_cap_frac": 0.15,
+        "checkpoint_selection_metric": "equal_hospital_mean_label_bce",
+        "cluster_unit": "hospital_id",
+        "num_evaluable_codes": 349
+      },
+      "mimic_iv": {
+        "causal_aux_boundary": "inclusive (t_e <= t_T, discharge-to-discharge)",
+        "hospital_epoch_cap_frac": 0.0,
+        "checkpoint_selection_metric": "mean_label_bce",
+        "cluster_unit": "patient_id",
+        "num_evaluable_codes": 1022
+      }
+    }
+  },
+  "statistical_inference": {
+    "bootstrap_replicates": 9999,
+    "p_value_method": "null_imposed_rademacher_wild_cluster_t",
+    "multiple_testing": "step_down_holm_bonferroni",
+    "alpha": 0.05,
+    "primary_holm_family_size": 24,
+    "temporal_holm_family_size": 4
+  }
+}
